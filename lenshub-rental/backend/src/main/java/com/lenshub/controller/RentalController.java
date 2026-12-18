@@ -21,8 +21,9 @@ public class RentalController {
   @GetMapping
   public Map<String, List<Rental>> listRentals(
       @RequestParam(required = false) String status,
-      @RequestParam(required = false) String date) {
-    return Map.of("rentals", rentalService.listRentals(status, date));
+      @RequestParam(required = false) String date,
+      @RequestParam(required = false) String category) {
+    return Map.of("rentals", rentalService.listRentals(status, date, category));
   }
 
   @PostMapping

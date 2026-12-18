@@ -3,6 +3,7 @@ package com.lenshub.service;
 import com.lenshub.dto.CreateRentalRequest;
 import com.lenshub.exception.ApiException;
 import com.lenshub.model.Device;
+import com.lenshub.model.DeviceCategory;
 import com.lenshub.model.Rental;
 import com.lenshub.model.RentalStatus;
 import com.lenshub.repository.DeviceRepository;
@@ -57,7 +58,7 @@ public class RentalService {
     return deviceRepository.findAllByOrderByIdAsc();
   }
 
-  public List<Rental> listRentals(String statusFilter, String dateFilter) {
+  public List<Rental> listRentals(String statusFilter, String dateFilter, String categoryFilter) {
     RentalStatus status = null;
     if (statusFilter != null && !statusFilter.isEmpty()) {
       try {
@@ -66,16 +67,34 @@ public class RentalService {
         throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid status filter");
       }
     }
+    DeviceCategory category = null;
+    if (categoryFilter != null && !categoryFilter.isEmpty()) {
+      try {
+        category = DeviceCategory.valueOf(categoryFilter);
+      } catch (IllegalArgumentException ex) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid category filter");
+      }
+    }
+    LocalDate targetDate = null;
+    if (dateFilter != null && !dateFilter.isEmpty()) {
+      targetDate = parseStrictDate(dateFilter, "date");
+    }
 
     List<Rental> rentals = rentalRepository.findAllByOrderByIdAsc();
     if (status != null) {
       final RentalStatus targetStatus = status;
       rentals = rentals.stream().filter(r -> r.getStatus() == targetStatus).toList();
     }
-    if (dateFilter != null && !dateFilter.isEmpty()) {
-      final LocalDate targetDate = LocalDate.parse(dateFilter);
+    if (targetDate != null) {
+      final LocalDate filterDate = targetDate;
       rentals = rentals.stream()
-          .filter(r -> !r.getStartDate().isAfter(targetDate) && r.getEndDate().isAfter(targetDate))
+          .filter(r -> periodsOverlap(r.getStartDate(), r.getEndDate(), filterDate, filterDate))
+          .toList();
+    }
+    if (category != null) {
+      final DeviceCategory targetCategory = category;
+      rentals = rentals.stream()
+          .filter(r -> r.getDevice() != null && r.getDevice().getCategory() == targetCategory)
           .toList();
     }
     return rentals;

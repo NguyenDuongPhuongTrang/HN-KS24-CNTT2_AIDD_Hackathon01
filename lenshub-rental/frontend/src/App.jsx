@@ -15,6 +15,11 @@ const STATUS_LABELS = {
   CANCELLED: "Đã huỷ",
 };
 
+const CATEGORY_LABELS = {
+  CAMERA: "Máy ảnh",
+  LENS: "Ống kính",
+};
+
 const money = (value) => `${Number(value || 0).toLocaleString("vi-VN")} VND`;
 
 export default function App() {
@@ -22,7 +27,7 @@ export default function App() {
   const [devices, setDevices] = useState([]);
   const [rentals, setRentals] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
-  const [filters, setFilters] = useState({ status: "", date: "" });
+  const [filters, setFilters] = useState({ status: "", date: "", category: "" });
   const [banner, setBanner] = useState(null);
 
   async function refreshList(nextFilters = filters) {
@@ -98,6 +103,12 @@ export default function App() {
           <select value={filters.status} onChange={(e) => changeFilter("status", e.target.value)}>
             <option value="">Tất cả trạng thái</option>
             {Object.entries(STATUS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+          <select value={filters.category} onChange={(e) => changeFilter("category", e.target.value)}>
+            <option value="">Tất cả loại</option>
+            {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
             ))}
           </select>

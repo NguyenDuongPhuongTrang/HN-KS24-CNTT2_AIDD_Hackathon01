@@ -14,10 +14,11 @@ export async function fetchDevices() {
   return parseResponse(await fetch("/api/devices"));
 }
 
-export async function fetchRentals({ status = "", date = "" } = {}) {
+export async function fetchRentals({ status = "", date = "", category = "" } = {}) {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (date) params.set("date", date);
+  if (category) params.set("category", category);
   const query = params.toString();
   return parseResponse(await fetch(`/api/rentals${query ? `?${query}` : ""}`));
 }
