@@ -1,9 +1,9 @@
 # PHIẾU NỘP BÀI – HACKATHON 01
 
 - **Mã đề:** 02
-- **Họ và tên:**
-- **Lớp:**
-- **Link repository GitHub:**
+- **Họ và tên:** Nguyễn Dương PHương Trang
+- **Lớp:** CNTT2
+- **Link repository GitHub:** https://github.com/NguyenDuongPhuongTrang/HN-KS24-CNTT2_AIDD_Hackathon01
 - **Hệ điều hành:** (Windows / macOS)
 - **Phiên bản Java, Node.js:**
 
@@ -14,7 +14,11 @@
 Ghi đường dẫn các tệp quy ước dự án, đặc tả và kế hoạch trong repository (giảng viên chấm trực tiếp trên các tệp này). Ghi rõ tệp và mục chứa quyết định của bạn về trường hợp trả máy sớm (mục 4.3):
 
 ```text
-(Ghi tại đây)
+Quy ước dự án cho agent: AGENTS.md
+Đặc tả (trường hợp biên, phạm vi không làm): docs/spec.md
+Kế hoạch chia bước, mỗi bước có cách kiểm: docs/plan.md
+Quyết định trả máy trước ngày kết thúc: docs/spec.md, mục 4.3, phần "Quy tắc tự quyết: trả máy trước endDate"
+(câu hỏi, quyết định không hoàn tiền ngày chưa dùng, lý do, ca kiểm đơn #7)
 ```
 
 ---
@@ -260,12 +264,13 @@ Trả đơn #10 bằng nút Trả máy (có ô phí hư hỏng). Thấy trạng 
 
 ## 5. Phản biện mã agent – mục 4.4 (`sample-agent.diff`)
 
+Cả ba lỗi nằm trong hàm `extendRental` của `RentalService.java`.
+
 | STT | Đoạn mã lỗi | Hậu quả khi chạy thật (ví dụ bằng dữ liệu mẫu) | Cách sửa đúng |
 |---|---|---|---|
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
-
+| 1 | `if (rental.getExtensionCount() > MAX_EXTENSION_COUNT) { throw new ApiException(HttpStatus.CONFLICT, "Maximum extension limit (2) reached"); }` | Dùng `>` nên đơn đã gia hạn đúng 2 lần vẫn gia hạn được lần thứ 3. Ví dụ đơn #9 có extensionCount = 2, endDate 2026-12-29: gia hạn lên 2026-12-30 trả 200 và extensionCount thành 3, đáng ra phải trả 409. | Đổi thành `>=`: `if (rental.getExtensionCount() >= MAX_EXTENSION_COUNT)`. |
+| 2 | `: (int) Math.round(dailyRate * 0.8 * addedDays);` (trong biểu thức tính `fee`) | Khi thêm từ 4 ngày trở lên, mã áp 80% cho toàn bộ số ngày thêm, trong khi đề chỉ giảm giá từ ngày thêm thứ 4. Ví dụ đơn #1 (giá ngày 300.000) thêm 5 ngày lên 2026-12-28: mã tính 300.000 × 0,8 × 5 = 1.200.000, đúng phải là 3 × 300.000 + 2 × 240.000 = 1.380.000 (thiếu 180.000). | Tính riêng hai phần: `int fullDays = Math.min(addedDays, FULL_PRICE_ADDED_DAYS); int discountedDays = addedDays - fullDays; int fee = fullDays * dailyRate + discountedDays * (int) Math.round(dailyRate * 0.8);` |
+| 3 | `.anyMatch(other -> other.getStartDate().isBefore(newEndDate) && other.getEndDate().isAfter(oldEndDate));` | `isBefore(newEndDate)` loại bỏ đơn khác bắt đầu đúng ngày trả mới, dù ngày đó cũng thuộc những ngày được thêm (kỳ thuê tính cả ngày cuối). Ví dụ đơn #4 (thiết bị 4, kết thúc 12-25) gia hạn lên 2026-12-28 trong khi đơn #5 cùng thiết bị bắt đầu đúng 12-28: mã cho qua (200), gây trùng lịch ngày 12-28, đáng ra phải trả 409. | Dùng hàm kiểm trùng có sẵn cho đúng khoảng ngày được thêm: `.anyMatch(other -> periodsOverlap(oldEndDate.plusDays(1), newEndDate, other.getStartDate(), other.getEndDate()))`. |
 ---
 
 ## 6. Git, phạm vi sửa và build (mục 4.5)
@@ -273,5 +278,37 @@ Trả đơn #10 bằng nút Trả máy (có ô phí hư hỏng). Thấy trạng 
 Dán kết quả `git log --oneline`, `git diff --stat <commit đầu> HEAD`, `git status` và `npm run build` (trong `frontend/`). Ghi 1–2 câu nhận xét: có tệp nào bị sửa ngoài phạm vi không.
 
 ```text
-(Dán kết quả tại đây)
+PS D:\AI_DRIVEN\Hackathon\AIDD_Hackathon01_Exam02_starter-kit\starter-kit> git log --oneline
+0a46cb1 (HEAD -> main) Add returns report API and UI
+8477475 Add return flow with fees and deposit settlement
+4f3476c Add extension and history UI
+60b440e Add rental extension API with history
+81ae41d Add pickup endpoint and button
+f3d6267 Fix date filter and add category filter
+
+git status
+On branch main
+Your branch is ahead of 'origin/main' by 6 commits.
+  (use "git push" to publish your local commits)
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+        modified:   submission.md
+
+no changes added to commit (use "git add" and/or "git commit -a")
+
+
+npm run build
+
+> lenshub-frontend@1.0.0 build
+> vite build
+
+vite v5.4.21 building for production...
+✓ 32 modules transformed.
+dist/index.html                   0.42 kB │ gzip:  0.29 kB
+dist/assets/index-D5ARogeF.css    0.97 kB │ gzip:  0.47 kB
+dist/assets/index-DUpaFb9-.js   153.03 kB │ gzip: 49.15 kB
+✓ built in 573ms
+
 ```
