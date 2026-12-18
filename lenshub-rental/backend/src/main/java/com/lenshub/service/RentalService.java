@@ -1,8 +1,10 @@
 package com.lenshub.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.lenshub.dto.CreateRentalRequest;
 import com.lenshub.dto.ExtendRentalRequest;
 import com.lenshub.dto.ExtendRentalResponse;
+import com.lenshub.dto.ReturnRentalRequest;
 import com.lenshub.exception.ApiException;
 import com.lenshub.model.Device;
 import com.lenshub.model.DeviceCategory;
@@ -224,5 +226,48 @@ public class RentalService {
 
     List<RentalExtension> history = rentalExtensionRepository.findByRentalIdOrderByIdAsc(savedRental.getId());
     return new ExtendRentalResponse(savedRental, fee, history);
+  }
+
+  private int parseDamageFee(ReturnRentalRequest request) {
+    if (request == null || request.getDamageFee() == null || request.getDamageFee().isNull()) {
+      return 0;
+    }
+    JsonNode node = request.getDamageFee();
+    if (!node.isIntegralNumber() || !node.canConvertToInt()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "damageFee must be a non-negative integer");
+    }
+    int fee = node.intValue();
+    if (fee < 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "damageFee must be >= 0");
+    }
+    return fee;
+  }
+
+  public Rental returnRental(Long id, ReturnRentalRequest request) {
+    Rental rental = rentalRepository.findById(id)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Rental not found"));
+    if (rental.getStatus() != RentalStatus.PICKED_UP) {
+      throw new ApiException(HttpStatus.CONFLICT, "Only PICKED_UP rentals can be returned");
+    }
+    int damageFee = parseDamageFee(request);
+
+    LocalDate today = getToday();
+    long lateDays = Math.max(0L, ChronoUnit.DAYS.between(rental.getEndDate(), today));
+    int dailyRate = rental.getDevice().getDailyRate();
+    long halfRate = Math.round(dailyRate * 0.5);
+    long rawLateFee = Math.min(lateDays, 2L) * halfRate + Math.max(lateDays - 2L, 0L) * dailyRate;
+    int lateFee = (int) Math.min(rawLateFee, (long) rental.getDeposit());
+
+    long total = (long) lateFee + damageFee;
+    int refundAmount = (int) Math.max(0L, (long) rental.getDeposit() - total);
+    int extraCharge = (int) Math.max(0L, total - rental.getDeposit());
+
+    rental.setLateFee(lateFee);
+    rental.setDamageFee(damageFee);
+    rental.setRefundAmount(refundAmount);
+    rental.setExtraCharge(extraCharge);
+    rental.setStatus(RentalStatus.RETURNED);
+    rental.setReturnedDate(today);
+    return rentalRepository.save(rental);
   }
 }

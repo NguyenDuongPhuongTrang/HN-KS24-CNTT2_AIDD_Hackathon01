@@ -7,6 +7,7 @@ import {
   fetchRentalExtensions,
   fetchRentals,
   pickupRental,
+  returnRental,
 } from "./api/rentalsApi";
 
 const INITIAL_FORM = {
@@ -76,6 +77,8 @@ export default function App() {
   const [banner, setBanner] = useState(null);
   const [extendingId, setExtendingId] = useState(null);
   const [extendDate, setExtendDate] = useState("");
+  const [returningId, setReturningId] = useState(null);
+  const [damageFeeInput, setDamageFeeInput] = useState("0");
   const [historyPanel, setHistoryPanel] = useState(null);
 
   async function refreshList(nextFilters = filters) {
@@ -124,8 +127,32 @@ export default function App() {
   }
 
   function openExtend(rental) {
+    setReturningId(null);
     setExtendingId(rental.id);
     setExtendDate(addDaysToIsoDate(rental.endDate, 1));
+  }
+
+  function openReturn(rental) {
+    setExtendingId(null);
+    setReturningId(rental.id);
+    setDamageFeeInput("0");
+  }
+
+  async function handleReturn(rentalId) {
+    try {
+      const trimmed = damageFeeInput.trim();
+      const damageFee = trimmed === "" ? 0 : Number(trimmed);
+      const data = await returnRental(rentalId, Number.isNaN(damageFee) ? trimmed : damageFee);
+      const r = data.rental;
+      setBanner({
+        type: "ok",
+        text: `Đã trả máy đơn #${rentalId} — Phí trễ: ${money(r.lateFee)}, Phí hư hỏng: ${money(r.damageFee)}, Hoàn cọc: ${money(r.refundAmount)}, Thu thêm: ${money(r.extraCharge)}`,
+      });
+      setReturningId(null);
+      await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
   }
 
   async function handleExtend(rentalId) {
@@ -234,7 +261,15 @@ export default function App() {
                     <td>{rental.startDate} → {rental.endDate}</td>
                     <td>{money(rental.rentalFee + rental.extensionFee)}</td>
                     <td>{money(rental.deposit)}</td>
-                    <td>{STATUS_LABELS[rental.status] || rental.status}</td>
+                    <td>
+                      {STATUS_LABELS[rental.status] || rental.status}
+                      {rental.status === "RETURNED" && (
+                        <div style={{ fontSize: 12, color: "#64748b" }}>
+                          Trả: {rental.returnedDate} · Hoàn: {money(rental.refundAmount)}
+                          {rental.extraCharge > 0 ? ` · Thu thêm: ${money(rental.extraCharge)}` : ""}
+                        </div>
+                      )}
+                    </td>
                     <td>
                       {canPickup && (
                         <button type="button" onClick={() => handlePickup(rental.id)}>Nhận máy</button>
@@ -244,11 +279,41 @@ export default function App() {
                           Gia hạn
                         </button>
                       )}
+                      {rental.status === "PICKED_UP" && (
+                        <button type="button" onClick={() => openReturn(rental)}>
+                          Trả máy
+                        </button>
+                      )}
                       <button type="button" className="secondary" onClick={() => handleToggleHistory(rental.id)}>
                         {showHistory ? "Ẩn lịch sử" : "Lịch sử"}
                       </button>
                     </td>
                   </tr>
+                  {returningId === rental.id && (
+                    <tr>
+                      <td colSpan={8}>
+                        <div className="filter-row" style={{ marginBottom: 0, alignItems: "center" }}>
+                          <strong>Trả máy đơn #{rental.id}:</strong>
+                          <label>
+                            Phí hư hỏng (VND){" "}
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={damageFeeInput}
+                              onChange={(e) => setDamageFeeInput(e.target.value)}
+                            />
+                          </label>
+                          <button type="button" onClick={() => handleReturn(rental.id)}>
+                            Xác nhận trả máy
+                          </button>
+                          <button type="button" className="secondary" onClick={() => setReturningId(null)}>
+                            Huỷ
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
                   {extendingId === rental.id && (
                     <tr>
                       <td colSpan={8}>
