@@ -140,4 +140,18 @@ public class RentalService {
     rental.setStatus(RentalStatus.RESERVED);
     return rentalRepository.save(rental);
   }
+
+  public Rental pickupRental(Long id) {
+    Rental rental = rentalRepository.findById(id)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Rental not found"));
+    if (rental.getStatus() != RentalStatus.RESERVED) {
+      throw new ApiException(HttpStatus.CONFLICT, "Only RESERVED rentals can be picked up");
+    }
+    LocalDate today = getToday();
+    if (today.isBefore(rental.getStartDate()) || today.isAfter(rental.getEndDate())) {
+      throw new ApiException(HttpStatus.CONFLICT, "Rental can only be picked up during its rental period");
+    }
+    rental.setStatus(RentalStatus.PICKED_UP);
+    return rentalRepository.save(rental);
+  }
 }

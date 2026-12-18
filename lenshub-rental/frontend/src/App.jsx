@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createRental, fetchDevices, fetchHealth, fetchRentals } from "./api/rentalsApi";
+import { createRental, fetchDevices, fetchHealth, fetchRentals, pickupRental } from "./api/rentalsApi";
 
 const INITIAL_FORM = {
   deviceId: "1",
@@ -65,6 +65,16 @@ export default function App() {
     refreshList(next);
   }
 
+  async function handlePickup(id) {
+    try {
+      await pickupRental(id);
+      setBanner({ type: "ok", text: `Đã nhận máy đơn #${id}` });
+      await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
   return (
     <div>
       <h1>LensHub</h1>
@@ -119,7 +129,7 @@ export default function App() {
         <table>
           <thead>
             <tr>
-              <th>ID</th><th>Thiết bị</th><th>Khách</th><th>Thời gian</th><th>Tiền thuê</th><th>Cọc</th><th>Trạng thái</th>
+              <th>ID</th><th>Thiết bị</th><th>Khách</th><th>Thời gian</th><th>Tiền thuê</th><th>Cọc</th><th>Trạng thái</th><th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -132,6 +142,11 @@ export default function App() {
                 <td>{money(rental.rentalFee + rental.extensionFee)}</td>
                 <td>{money(rental.deposit)}</td>
                 <td>{STATUS_LABELS[rental.status] || rental.status}</td>
+                <td>
+                  {rental.status === "RESERVED" && today !== "..." && today >= rental.startDate && today <= rental.endDate && (
+                    <button type="button" onClick={() => handlePickup(rental.id)}>Nhận máy</button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

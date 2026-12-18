@@ -32,3 +32,11 @@ export async function createRental(payload) {
     })
   );
 }
+
+export async function pickupRental(id) {
+  return parseResponse(
+    await fetch(`/api/rentals/${id}/pickup`, {
+      method: "POST",
+    })
+  );
+}

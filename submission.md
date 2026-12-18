@@ -23,14 +23,22 @@ Ghi đường dẫn các tệp quy ước dự án, đặc tả và kế hoạch
 
 Ghi đầu vào và kết quả chạy thật: ca thành công và ca lỗi (VD: lọc ngày `2026-12-22`, ngày sai, loại sai, nhận máy chưa tới ngày, nhận máy đơn không tồn tại).
 
+Các lệnh đã chạy:
 ```shell
 curl.exe -i "http://localhost:8080/api/rentals?date=2026-12-22"
 curl.exe -i "http://localhost:8080/api/rentals?date=2026-13-01"
 curl.exe -i "http://localhost:8080/api/rentals?category=LENS&status=RESERVED&date=2026-12-24"
 curl.exe -i "http://localhost:8080/api/rentals?category=ABC"
 curl.exe -i "http://localhost:8080/api/rentals?status=RESERVED"
+curl.exe -i -X POST "http://localhost:8080/api/rentals/2/pickup"
+curl.exe -i -X POST "http://localhost:8080/api/rentals/3/pickup"
+curl.exe -i -X POST "http://localhost:8080/api/rentals/12/pickup"
+curl.exe -i -X POST "http://localhost:8080/api/rentals/999/pickup"
+curl.exe -i -X POST "http://localhost:8080/api/rentals/1/pickup"
+curl.exe -i -X POST "http://localhost:8080/api/rentals/1/pickup"
 ```
 
+Kết quả:
 ```text
 PS C:\WINDOWS\system32> curl.exe -i "http://localhost:8080/api/rentals?date=2026-12-22"
 HTTP/1.1 200
@@ -85,6 +93,67 @@ Transfer-Encoding: chunked
 Date: Fri, 18 Dec 2026 01:57:29 GMT
 
 {"rentals":[{"id":1,"device":{"id":1,"name":"Canon EOS R6","category":"CAMERA","dailyRate":300000,"deposit":1000000},"customerName":"Nguyen Minh Anh","startDate":"2026-12-21","endDate":"2026-12-23","rentalFee":900000,"deposit":1000000,"status":"RESERVED","extensionCount":0,"extensionFee":0,"lateFee":0,"damageFee":0,"refundAmount":0,"extraCharge":0,"returnedDate":null},{"id":2,"device":{"id":2,"name":"Sony A7 IV","category":"CAMERA","dailyRate":350000,"deposit":1200000},"customerName":"Tran Quoc Bao","startDate":"2026-12-24","endDate":"2026-12-26","rentalFee":1050000,"deposit":1200000,"status":"RESERVED","extensionCount":0,"extensionFee":0,"lateFee":0,"damageFee":0,"refundAmount":0,"extraCharge":0,"returnedDate":null},{"id":4,"device":{"id":4,"name":"Canon RF 24-70mm","category":"LENS","dailyRate":150000,"deposit":600000},"customerName":"Pham Gia Huy","startDate":"2026-12-23","endDate":"2026-12-25","rentalFee":450000,"deposit":600000,"status":"RESERVED","extensionCount":0,"extensionFee":0,"lateFee":0,"damageFee":0,"refundAmount":0,"extraCharge":0,"returnedDate":null},{"id":5,"device":{"id":4,"name":"Canon RF 24-70mm","category":"LENS","dailyRate":150000,"deposit":600000},"customerName":"Do Hai Nam","startDate":"2026-12-28","endDate":"2026-12-30","rentalFee":450000,"deposit":600000,"status":"RESERVED","extensionCount":0,"extensionFee":0,"lateFee":0,"damageFee":0,"refundAmount":0,"extraCharge":0,"returnedDate":null},{"id":8,"device":{"id":6,"name":"Sigma 35mm Art","category":"LENS","dailyRate":100000,"deposit":400000},"customerName":"Bui Thanh Mai","startDate":"2026-12-24","endDate":"2026-12-25","rentalFee":200000,"deposit":400000,"status":"RESERVED","extensionCount":0,"extensionFee":0,"lateFee":0,"damageFee":0,"refundAmount":0,"extraCharge":0,"returnedDate":null},{"id":9,"device":{"id":3,"name":"Fujifilm X-T5","category":"CAMERA","dailyRate":250000,"deposit":800000},"customerName":"Dang Quang Vinh","startDate":"2026-12-26","endDate":"2026-12-29","rentalFee":500000,"deposit":800000,"status":"RESERVED","extensionCount":2,"extensionFee":500000,"lateFee":0,"damageFee":0,"refundAmount":0,"extraCharge":0,"returnedDate":null},{"id":19,"device":{"id":2,"name":"Sony A7 IV","category":"CAMERA","dailyRate":350000,"deposit":1200000},"customerName":"Lam Quoc Viet","startDate":"2026-12-28","endDate":"2026-12-31","rentalFee":1400000,"deposit":1200000,"status":"RESERVED","extensionCount":0,"extensionFee":0,"lateFee":0,"damageFee":0,"refundAmount":0,"extraCharge":0,"returnedDate":null},{"id":20,"device":{"id":5,"name":"Sony FE 85mm","category":"LENS","dailyRate":120000,"deposit":500000},"customerName":"To Gia Bao","startDate":"2026-12-26","endDate":"2026-12-27","rentalFee":240000,"deposit":500000,"status":"RESERVED","extensionCount":0,"extensionFee":0,"lateFee":0,"damageFee":0,"refundAmount":0,"extraCharge":0,"returnedDate":null}]}
+
+PS C:\WINDOWS\system32> curl.exe -i -X POST "http://localhost:8080/api/rentals/2/pickup"
+HTTP/1.1 409
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Fri, 18 Dec 2026 02:02:41 GMT
+
+{"error":"Rental can only be picked up during its rental period"}
+PS C:\WINDOWS\system32> curl.exe -i -X POST "http://localhost:8080/api/rentals/3/pickup"
+HTTP/1.1 409
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Fri, 18 Dec 2026 02:02:47 GMT
+
+{"error":"Only RESERVED rentals can be picked up"}
+PS C:\WINDOWS\system32> curl.exe -i -X POST "http://localhost:8080/api/rentals/12/pickup"
+HTTP/1.1 409
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Fri, 18 Dec 2026 02:02:52 GMT
+
+{"error":"Only RESERVED rentals can be picked up"}
+PS C:\WINDOWS\system32> curl.exe -i -X POST "http://localhost:8080/api/rentals/999/pickup"
+HTTP/1.1 404
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Fri, 18 Dec 2026 02:02:57 GMT
+
+{"error":"Rental not found"}
+PS C:\WINDOWS\system32> curl.exe -i -X POST "http://localhost:8080/api/rentals/1/pickup"
+HTTP/1.1 409
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Fri, 18 Dec 2026 02:03:02 GMT
+
+{"error":"Only RESERVED rentals can be picked up"}
+PS C:\WINDOWS\system32> curl.exe -i -X POST "http://localhost:8080/api/rentals/1/pickup"
+HTTP/1.1 409
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Fri, 18 Dec 2026 02:03:07 GMT
+
+{"error":"Only RESERVED rentals can be picked up"}
 ```
 
 ---

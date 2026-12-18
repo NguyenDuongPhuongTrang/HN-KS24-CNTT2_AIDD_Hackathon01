@@ -31,4 +31,9 @@ public class RentalController {
     Rental created = rentalService.createRental(request);
     return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("rental", created));
   }
+
+  @PostMapping("/{id}/pickup")
+  public Map<String, Rental> pickupRental(@PathVariable Long id) {
+    return Map.of("rental", rentalService.pickupRental(id));
+  }
 }
