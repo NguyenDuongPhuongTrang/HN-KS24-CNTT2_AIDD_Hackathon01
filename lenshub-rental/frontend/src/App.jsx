@@ -6,6 +6,7 @@ import {
   fetchHealth,
   fetchRentalExtensions,
   fetchRentals,
+  fetchReturnsReport,
   pickupRental,
   returnRental,
 } from "./api/rentalsApi";
@@ -80,6 +81,8 @@ export default function App() {
   const [returningId, setReturningId] = useState(null);
   const [damageFeeInput, setDamageFeeInput] = useState("0");
   const [historyPanel, setHistoryPanel] = useState(null);
+  const [reportRange, setReportRange] = useState({ from: "", to: "" });
+  const [report, setReport] = useState(null);
 
   async function refreshList(nextFilters = filters) {
     try {
@@ -176,6 +179,18 @@ export default function App() {
       const data = await fetchRentalExtensions(rentalId);
       setHistoryPanel({ rentalId, history: data.history || [] });
     } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleLoadReport(event) {
+    event.preventDefault();
+    try {
+      const data = await fetchReturnsReport(reportRange);
+      setReport(data);
+      setBanner(null);
+    } catch (err) {
+      setReport(null);
       setBanner({ type: "err", text: err.message });
     }
   }
@@ -384,6 +399,49 @@ export default function App() {
             })}
           </tbody>
         </table>
+      </div>
+
+      <div className="card">
+        <h3>Báo cáo trả máy</h3>
+        <form className="filter-row" onSubmit={handleLoadReport} style={{ alignItems: "center" }}>
+          <label>
+            Từ ngày{" "}
+            <input
+              type="date"
+              value={reportRange.from}
+              onChange={(e) => setReportRange({ ...reportRange, from: e.target.value })}
+            />
+          </label>
+          <label>
+            Đến ngày{" "}
+            <input
+              type="date"
+              value={reportRange.to}
+              onChange={(e) => setReportRange({ ...reportRange, to: e.target.value })}
+            />
+          </label>
+          <button type="submit">Xem báo cáo</button>
+        </form>
+        {report && (
+          <table>
+            <thead>
+              <tr>
+                <th>Số đơn đã trả</th>
+                <th>Số đơn trễ hạn</th>
+                <th>Tỉ lệ trễ</th>
+                <th>Doanh thu</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{report.returnedCount}</td>
+                <td>{report.lateCount}</td>
+                <td>{report.lateRate}%</td>
+                <td>{money(report.revenue)}</td>
+              </tr>
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );

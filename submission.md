@@ -205,6 +205,9 @@ Ghi các ca: trả trễ 1–2 ngày, trả trễ từ 3 ngày, phí trễ chạ
 
 ```shell
 curl.exe -i -X POST "http://localhost:8080/api/rentals/10/return" -H "Content-Type: application/json" -d '{\"damageFee\":100000}'
+ curl.exe -i "http://localhost:8080/api/reports/returns?from=2026-12-01&to=2026-12-20"
+ curl.exe -i -X POST "http://localhost:8080/api/rentals/10/return"
+curl.exe -i "http://localhost:8080/api/reports/returns?from=2026-12-21&to=2026-12-21"
 ```
 
 ```text
@@ -218,6 +221,37 @@ Transfer-Encoding: chunked
 Date: Fri, 18 Dec 2026 02:23:23 GMT
 
 {"rental":{"id":10,"device":{"id":1,"name":"Canon EOS R6","category":"CAMERA","dailyRate":300000,"deposit":1000000},"customerName":"Ngo Bao Chau","startDate":"2026-12-16","endDate":"2026-12-19","rentalFee":1200000,"deposit":1000000,"status":"RETURNED","extensionCount":0,"extensionFee":0,"lateFee":300000,"damageFee":100000,"refundAmount":600000,"extraCharge":0,"returnedDate":"2026-12-21"}}
+
+PS C:\WINDOWS\system32> curl.exe -i "http://localhost:8080/api/reports/returns?from=2026-12-01&to=2026-12-20"
+HTTP/1.1 200
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Fri, 18 Dec 2026 02:29:33 GMT
+
+{"returnedCount":5,"lateCount":3,"lateRate":60,"revenue":4280000}
+
+PS C:\WINDOWS\system32> curl.exe -i -X POST "http://localhost:8080/api/rentals/10/return"
+>> curl.exe -i "http://localhost:8080/api/reports/returns?from=2026-12-21&to=2026-12-21"
+HTTP/1.1 200
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Fri, 18 Dec 2026 02:30:58 GMT
+
+{"rental":{"id":10,"device":{"id":1,"name":"Canon EOS R6","category":"CAMERA","dailyRate":300000,"deposit":1000000},"customerName":"Ngo Bao Chau","startDate":"2026-12-16","endDate":"2026-12-19","rentalFee":1200000,"deposit":1000000,"status":"RETURNED","extensionCount":0,"extensionFee":0,"lateFee":300000,"damageFee":0,"refundAmount":700000,"extraCharge":0,"returnedDate":"2026-12-21"}}HTTP/1.1 200
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Fri, 18 Dec 2026 02:30:58 GMT
+
+{"returnedCount":1,"lateCount":1,"lateRate":100,"revenue":1500000}
 ```
 ```text
 Trả đơn #10 bằng nút Trả máy (có ô phí hư hỏng). Thấy trạng thái "Đã trả" cùng số tiền hoàn hoặc thu thêm. Thử nhập phí âm thì banner đỏ báo lỗi. Tải lại trang (F5) thì dữ liệu vẫn còn, Console không có lỗi đỏ.

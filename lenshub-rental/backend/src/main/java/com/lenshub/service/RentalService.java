@@ -5,6 +5,7 @@ import com.lenshub.dto.CreateRentalRequest;
 import com.lenshub.dto.ExtendRentalRequest;
 import com.lenshub.dto.ExtendRentalResponse;
 import com.lenshub.dto.ReturnRentalRequest;
+import com.lenshub.dto.ReturnsReportResponse;
 import com.lenshub.exception.ApiException;
 import com.lenshub.model.Device;
 import com.lenshub.model.DeviceCategory;
@@ -269,5 +270,30 @@ public class RentalService {
     rental.setStatus(RentalStatus.RETURNED);
     rental.setReturnedDate(today);
     return rentalRepository.save(rental);
+  }
+
+  public ReturnsReportResponse getReturnsReport(String rawFrom, String rawTo) {
+    LocalDate fromDate = parseStrictDate(rawFrom, "from");
+    LocalDate toDate = parseStrictDate(rawTo, "to");
+    if (fromDate.isAfter(toDate)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "from cannot be after to");
+    }
+
+    List<Rental> matched = rentalRepository.findAllByOrderByIdAsc().stream()
+        .filter(r -> r.getStatus() == RentalStatus.RETURNED
+            && r.getReturnedDate() != null
+            && periodsOverlap(fromDate, toDate, r.getReturnedDate(), r.getReturnedDate()))
+        .toList();
+
+    int returnedCount = matched.size();
+    int lateCount = (int) matched.stream()
+        .filter(r -> r.getReturnedDate().isAfter(r.getEndDate()))
+        .count();
+    int lateRate = returnedCount == 0 ? 0 : (int) Math.round((lateCount * 100.0) / returnedCount);
+    long revenue = matched.stream()
+        .mapToLong(r -> (long) r.getRentalFee() + r.getExtensionFee() + r.getLateFee() + r.getDamageFee())
+        .sum();
+
+    return new ReturnsReportResponse(returnedCount, lateCount, lateRate, revenue);
   }
 }

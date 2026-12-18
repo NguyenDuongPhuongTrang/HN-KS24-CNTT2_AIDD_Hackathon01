@@ -64,3 +64,11 @@ export async function returnRental(id, damageFee = 0) {
     })
   );
 }
+
+export async function fetchReturnsReport({ from = "", to = "" } = {}) {
+  const params = new URLSearchParams();
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  const query = params.toString();
+  return parseResponse(await fetch(`/api/reports/returns${query ? `?${query}` : ""}`));
+}
