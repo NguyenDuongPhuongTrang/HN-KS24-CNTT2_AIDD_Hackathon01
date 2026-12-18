@@ -1,5 +1,13 @@
-import { useEffect, useState } from "react";
-import { createRental, fetchDevices, fetchHealth, fetchRentals, pickupRental } from "./api/rentalsApi";
+import { Fragment, useEffect, useState } from "react";
+import {
+  createRental,
+  extendRental,
+  fetchDevices,
+  fetchHealth,
+  fetchRentalExtensions,
+  fetchRentals,
+  pickupRental,
+} from "./api/rentalsApi";
 
 const INITIAL_FORM = {
   deviceId: "1",
@@ -22,6 +30,43 @@ const CATEGORY_LABELS = {
 
 const money = (value) => `${Number(value || 0).toLocaleString("vi-VN")} VND`;
 
+function parseUtcDayMs(dateStr) {
+  const parts = String(dateStr || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return NaN;
+  return Date.UTC(parts[0], parts[1] - 1, parts[2]);
+}
+
+function addDaysToIsoDate(dateStr, days) {
+  const parts = String(dateStr || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return "";
+  let [year, month, day] = parts;
+  day += days;
+  const daysInMonth = (y, m) => {
+    if (m === 2) return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28;
+    return [4, 6, 9, 11].includes(m) ? 30 : 31;
+  };
+  while (day > daysInMonth(year, month)) {
+    day -= daysInMonth(year, month);
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function estimateExtensionFee(rental, newEndDate) {
+  const oldMs = parseUtcDayMs(rental?.endDate);
+  const newMs = parseUtcDayMs(newEndDate);
+  if (Number.isNaN(oldMs) || Number.isNaN(newMs) || newMs <= oldMs) return null;
+  const addedDays = Math.round((newMs - oldMs) / 86400000);
+  const dailyRate = rental?.device?.dailyRate || 0;
+  const discountedRate = Math.round(dailyRate * 0.8);
+  const fee = Math.min(addedDays, 3) * dailyRate + Math.max(addedDays - 3, 0) * discountedRate;
+  return { addedDays, fee };
+}
+
 export default function App() {
   const [today, setToday] = useState("...");
   const [devices, setDevices] = useState([]);
@@ -29,6 +74,9 @@ export default function App() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [filters, setFilters] = useState({ status: "", date: "", category: "" });
   const [banner, setBanner] = useState(null);
+  const [extendingId, setExtendingId] = useState(null);
+  const [extendDate, setExtendDate] = useState("");
+  const [historyPanel, setHistoryPanel] = useState(null);
 
   async function refreshList(nextFilters = filters) {
     try {
@@ -70,6 +118,36 @@ export default function App() {
       await pickupRental(id);
       setBanner({ type: "ok", text: `Đã nhận máy đơn #${id}` });
       await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  function openExtend(rental) {
+    setExtendingId(rental.id);
+    setExtendDate(addDaysToIsoDate(rental.endDate, 1));
+  }
+
+  async function handleExtend(rentalId) {
+    try {
+      const data = await extendRental(rentalId, extendDate);
+      setBanner({ type: "ok", text: `Đã gia hạn đơn #${rentalId} — Phí gia hạn: ${money(data.fee)}` });
+      setExtendingId(null);
+      setHistoryPanel({ rentalId, history: data.history || [] });
+      await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleToggleHistory(rentalId) {
+    if (historyPanel?.rentalId === rentalId) {
+      setHistoryPanel(null);
+      return;
+    }
+    try {
+      const data = await fetchRentalExtensions(rentalId);
+      setHistoryPanel({ rentalId, history: data.history || [] });
     } catch (err) {
       setBanner({ type: "err", text: err.message });
     }
@@ -133,22 +211,112 @@ export default function App() {
             </tr>
           </thead>
           <tbody>
-            {rentals.map((rental) => (
-              <tr key={rental.id}>
-                <td>{rental.id}</td>
-                <td>{rental.device?.name}</td>
-                <td>{rental.customerName}</td>
-                <td>{rental.startDate} → {rental.endDate}</td>
-                <td>{money(rental.rentalFee + rental.extensionFee)}</td>
-                <td>{money(rental.deposit)}</td>
-                <td>{STATUS_LABELS[rental.status] || rental.status}</td>
-                <td>
-                  {rental.status === "RESERVED" && today !== "..." && today >= rental.startDate && today <= rental.endDate && (
-                    <button type="button" onClick={() => handlePickup(rental.id)}>Nhận máy</button>
+            {rentals.map((rental) => {
+              const canPickup =
+                rental.status === "RESERVED" &&
+                today !== "..." &&
+                today >= rental.startDate &&
+                today <= rental.endDate;
+              const canExtend =
+                (rental.status === "RESERVED" || rental.status === "PICKED_UP") &&
+                today !== "..." &&
+                rental.endDate >= today &&
+                rental.extensionCount < 2;
+              const estimate = extendingId === rental.id ? estimateExtensionFee(rental, extendDate) : null;
+              const showHistory = historyPanel?.rentalId === rental.id;
+
+              return (
+                <Fragment key={rental.id}>
+                  <tr>
+                    <td>{rental.id}</td>
+                    <td>{rental.device?.name}</td>
+                    <td>{rental.customerName}</td>
+                    <td>{rental.startDate} → {rental.endDate}</td>
+                    <td>{money(rental.rentalFee + rental.extensionFee)}</td>
+                    <td>{money(rental.deposit)}</td>
+                    <td>{STATUS_LABELS[rental.status] || rental.status}</td>
+                    <td>
+                      {canPickup && (
+                        <button type="button" onClick={() => handlePickup(rental.id)}>Nhận máy</button>
+                      )}
+                      {canExtend && (
+                        <button type="button" className="secondary" onClick={() => openExtend(rental)}>
+                          Gia hạn
+                        </button>
+                      )}
+                      <button type="button" className="secondary" onClick={() => handleToggleHistory(rental.id)}>
+                        {showHistory ? "Ẩn lịch sử" : "Lịch sử"}
+                      </button>
+                    </td>
+                  </tr>
+                  {extendingId === rental.id && (
+                    <tr>
+                      <td colSpan={8}>
+                        <div className="filter-row" style={{ marginBottom: 0, alignItems: "center" }}>
+                          <strong>Gia hạn đơn #{rental.id}:</strong>
+                          <label>
+                            Ngày kết thúc mới{" "}
+                            <input
+                              type="date"
+                              value={extendDate}
+                              onChange={(e) => setExtendDate(e.target.value)}
+                            />
+                          </label>
+                          <span>
+                            {estimate
+                              ? estimate.addedDays > 7
+                                ? "Vượt quá 7 ngày cho phép"
+                                : `Thêm ${estimate.addedDays} ngày · Phí dự kiến: ${money(estimate.fee)}`
+                              : "Chọn ngày sau ngày kết thúc hiện tại"}
+                          </span>
+                          <button type="button" onClick={() => handleExtend(rental.id)}>
+                            Xác nhận gia hạn
+                          </button>
+                          <button type="button" className="secondary" onClick={() => setExtendingId(null)}>
+                            Huỷ
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
                   )}
-                </td>
-              </tr>
-            ))}
+                  {showHistory && (
+                    <tr>
+                      <td colSpan={8}>
+                        <strong>Lịch sử gia hạn đơn #{rental.id}</strong>
+                        {historyPanel.history.length === 0 ? (
+                          <div>Chưa có lần gia hạn nào.</div>
+                        ) : (
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>Lần</th>
+                                <th>Ngày cũ</th>
+                                <th>Ngày mới</th>
+                                <th>Số ngày thêm</th>
+                                <th>Phí gia hạn</th>
+                                <th>Ngày thực hiện</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {historyPanel.history.map((item, idx) => (
+                                <tr key={item.id}>
+                                  <td>#{idx + 1}</td>
+                                  <td>{item.oldEndDate}</td>
+                                  <td>{item.newEndDate}</td>
+                                  <td>{item.addedDays}</td>
+                                  <td>{money(item.fee)}</td>
+                                  <td>{item.performedDate}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>

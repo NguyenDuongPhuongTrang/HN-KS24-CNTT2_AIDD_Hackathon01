@@ -163,13 +163,40 @@ Date: Fri, 18 Dec 2026 02:03:07 GMT
 Ghi các ca: thêm 1–3 ngày, thêm từ 4 ngày, trùng đơn khác của cùng thiết bị, gia hạn lần 3, ngày mới sai, đơn quá hạn, xem lịch sử.
 
 ```shell
-(Lệnh hoặc thao tác đã chạy)
+curl.exe -i -X POST "http://localhost:8080/api/rentals/1/extensions" -H "Content-Type: application/json" -d '{\"newEndDate\":\"2026-12-28\"}'
+curl.exe -i "http://localhost:8080/api/rentals/1/extensions"
 ```
 
 ```text
-(Kết quả)
-```
+PS C:\WINDOWS\system32> curl.exe -i -X POST "http://localhost:8080/api/rentals/1/extensions" -H "Content-Type: application/json" -d '{\"newEndDate\":\"2026-12-28\"}'
+HTTP/1.1 200
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Fri, 18 Dec 2026 02:09:02 GMT
 
+{"rental":{"id":1,"device":{"id":1,"name":"Canon EOS R6","category":"CAMERA","dailyRate":300000,"deposit":1000000},"customerName":"Nguyen Minh Anh","startDate":"2026-12-21","endDate":"2026-12-28","rentalFee":900000,"deposit":1000000,"status":"RESERVED","extensionCount":1,"extensionFee":1380000,"lateFee":0,"damageFee":0,"refundAmount":0,"extraCharge":0,"returnedDate":null},"fee":1380000,"history":[{"id":1,"rentalId":1,"oldEndDate":"2026-12-23","newEndDate":"2026-12-28","addedDays":5,"fee":1380000,"performedDate":"2026-12-21"}]}
+PS C:\WINDOWS\system32> curl.exe -i "http://localhost:8080/api/rentals/1/extensions"
+HTTP/1.1 200
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Fri, 18 Dec 2026 02:09:26 GMT
+
+{"history":[{"id":1,"rentalId":1,"oldEndDate":"2026-12-23","newEndDate":"2026-12-28","addedDays":5,"fee":1380000,"performedDate":"2026-12-21"}]}
+```
+```text
+Đơn #4: bấm Gia hạn, chọn ngày mới 2026-12-26. Banner thành công, ngày kết thúc đổi thành 12-26, cột tiền thuê tăng thêm 1500.000 (cột này đang hiển thị rentalFee + extensionFee).
+Đơn #1: gia hạn lên 12-28. Phí thêm 1.380.000.
+Đơn #4: thử lên 12-28. Banner đỏ hiện lỗi trùng lịch, dữ liệu không đổi.
+Đơn #9 (đã gia hạn 2 lần): gia hạn thì banner đỏ báo lỗi.
+Bấm xem lịch sử của đơn #1: thấy dòng 12-23 → 12-28, 5 ngày, 1.380.000, ngày thực hiện 2026-12-21.
+Tải lại trang (F5), xem lại lịch sử: vẫn còn.
+```
 ---
 
 ## 4. Bằng chứng chạy thật – mục 4.3 (Trả máy và báo cáo)
